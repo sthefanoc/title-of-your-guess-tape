@@ -1,0 +1,491 @@
+[
+  {
+    "canonical": "Jake",
+    "fullName": "Detective Jake Peralta",
+    "aliases": [
+      "Jake Peralta",
+      "Detective Jake Peralta",
+      "Peralta",
+      "Jacob Peralta",
+      "Det. Peralta",
+      "Detective Peralta",
+      "Mangy Carl",
+      "Larry Sherbert"
+    ],
+    "lineCount": 3769
+  },
+  {
+    "canonical": "Holt",
+    "fullName": "Captain Raymond Holt",
+    "aliases": [
+      "Captain Raymond Holt",
+      "Raymond Holt",
+      "Ray Holt",
+      "Captain Holt",
+      "Capt. Holt",
+      "Commissioner Holt",
+      "Officer Holt",
+      "Velvet Thunder",
+      "Greg Stickney"
+    ],
+    "lineCount": 1443
+  },
+  {
+    "canonical": "Amy",
+    "fullName": "Sergeant Amy Santiago",
+    "aliases": [
+      "Amy Santiago",
+      "Detective Amy Santiago",
+      "Sergeant Amy Santiago",
+      "Sgt. Amy Santiago",
+      "Santiago",
+      "Detective Santiago",
+      "Sergeant Santiago"
+    ],
+    "lineCount": 1310
+  },
+  {
+    "canonical": "Charles",
+    "fullName": "Detective Charles Boyle",
+    "aliases": [
+      "Charles Boyle",
+      "Detective Charles Boyle",
+      "Boyle",
+      "Detective Boyle",
+      "Det. Boyle"
+    ],
+    "lineCount": 1278
+  },
+  {
+    "canonical": "Terry",
+    "fullName": "Lieutenant Terry Jeffords",
+    "aliases": [
+      "Sergeant Terry Jeffords",
+      "Lieutenant Terry Jeffords",
+      "Captain Terry Jeffords",
+      "Terry Jeffords",
+      "Jeffords",
+      "Sergeant Jeffords",
+      "Sgt. Jeffords",
+      "Lt. Jeffords",
+      "The Ebony Falcon"
+    ],
+    "lineCount": 902
+  },
+  {
+    "canonical": "Rosa",
+    "fullName": "Detective Rosa Diaz",
+    "aliases": [
+      "Rosa Diaz",
+      "Detective Rosa Diaz",
+      "Diaz",
+      "Detective Diaz",
+      "Det. Diaz",
+      "Emily Goldfinch"
+    ],
+    "lineCount": 853
+  },
+  {
+    "canonical": "Gina",
+    "fullName": "Gina Linetti",
+    "aliases": [
+      "Gina Linetti",
+      "Linetti",
+      "Regina Linetti"
+    ],
+    "lineCount": 582
+  },
+  {
+    "canonical": "Scully",
+    "fullName": "Detective Norm Scully",
+    "aliases": [
+      "Norm Scully",
+      "Detective Norm Scully",
+      "Detective Scully"
+    ],
+    "lineCount": 172
+  },
+  {
+    "canonical": "Pimento",
+    "fullName": "Adrian Pimento",
+    "aliases": [
+      "Adrian Pimento",
+      "Detective Adrian Pimento",
+      "Adrian",
+      "Paul Sneed"
+    ],
+    "lineCount": 127
+  },
+  {
+    "canonical": "Hitchcock",
+    "fullName": "Detective Michael Hitchcock",
+    "aliases": [
+      "Michael Hitchcock",
+      "Detective Michael Hitchcock",
+      "Detective Hitchcock"
+    ],
+    "lineCount": 117
+  },
+  {
+    "canonical": "The Vulture",
+    "fullName": "Captain Keith Pembroke (The Vulture)",
+    "aliases": [
+      "Vulture",
+      "Keith Pembroke",
+      "Detective Pembroke",
+      "Captain Pembroke",
+      "Pembroke"
+    ],
+    "lineCount": 76
+  },
+  {
+    "canonical": "Doug Judy",
+    "fullName": "Doug Judy (The Pontiac Bandit)",
+    "aliases": [
+      "The Pontiac Bandit",
+      "Pontiac Bandit",
+      "Judy"
+    ],
+    "lineCount": 73
+  },
+  {
+    "canonical": "Wuntch",
+    "fullName": "Deputy Chief Madeline Wuntch",
+    "aliases": [
+      "Madeline Wuntch",
+      "Deputy Chief Madeline Wuntch",
+      "Captain Madeline Wuntch",
+      "Chief Wuntch",
+      "Captain Wuntch",
+      "Madeline"
+    ],
+    "lineCount": 48
+  },
+  {
+    "canonical": "Kevin",
+    "fullName": "Dr. Kevin Cozner",
+    "aliases": [
+      "Kevin Cozner",
+      "Dr. Kevin Cozner",
+      "Professor Kevin Cozner",
+      "Cozner"
+    ],
+    "lineCount": 43
+  },
+  {
+    "canonical": "CJ",
+    "fullName": "Captain Jason \"C.J.\" Stentley",
+    "aliases": [
+      "C.J.",
+      "Captain Stentley",
+      "Jason Stentley",
+      "Captain Jason Stentley",
+      "Stentley"
+    ],
+    "lineCount": 28
+  },
+  {
+    "canonical": "Bill",
+    "fullName": "Bill Hummertrout",
+    "aliases": [
+      "Bill Hummertrout",
+      "Fake Charles"
+    ],
+    "lineCount": 26
+  },
+  {
+    "canonical": "Sharon",
+    "fullName": "Sharon Jeffords",
+    "aliases": [
+      "Sharon Jeffords"
+    ],
+    "lineCount": 22
+  },
+  {
+    "canonical": "Dozerman",
+    "fullName": "Captain Seth Dozerman",
+    "aliases": [
+      "Seth Dozerman",
+      "Captain Dozerman",
+      "Captain Seth Dozerman"
+    ],
+    "lineCount": 19
+  },
+  {
+    "canonical": "Nikolaj",
+    "fullName": "Nikolaj Boyle",
+    "aliases": [
+      "Nikolaj Boyle"
+    ],
+    "lineCount": 17
+  },
+  {
+    "canonical": "Trudy Judy",
+    "fullName": "Trudy Judy",
+    "aliases": [
+      "Trudy"
+    ],
+    "lineCount": 17
+  },
+  {
+    "canonical": "Mlepnos",
+    "fullName": "Mlep(clay)nos",
+    "aliases": [
+      "Mlep(clay)nos",
+      "Mlepclaynos",
+      "Jerry Barfralatistan"
+    ],
+    "lineCount": 13
+  },
+  {
+    "canonical": "Podolski",
+    "fullName": "Deputy Commissioner Podolski",
+    "aliases": [
+      "Commissioner Podolski",
+      "Deputy Commissioner Podolski"
+    ],
+    "lineCount": 13
+  },
+  {
+    "canonical": "Lohank",
+    "fullName": "Detective Lohank",
+    "aliases": [
+      "Detective Lohank"
+    ],
+    "lineCount": 12
+  },
+  {
+    "canonical": "Roger Peralta",
+    "fullName": "Captain Roger Peralta",
+    "aliases": [
+      "Roger",
+      "Captain Roger Peralta"
+    ],
+    "lineCount": 11
+  },
+  {
+    "canonical": "Figgis",
+    "fullName": "Jimmy \"The Butcher\" Figgis",
+    "aliases": [
+      "Jimmy Figgis",
+      "Jimmy \"The Butcher\" Figgis"
+    ],
+    "lineCount": 10
+  },
+  {
+    "canonical": "Genevieve",
+    "fullName": "Genevieve Mirren-Carter",
+    "aliases": [
+      "Genevieve Mirren-Carter"
+    ],
+    "lineCount": 10
+  },
+  {
+    "canonical": "Teddy",
+    "fullName": "Detective Teddy Wells",
+    "aliases": [
+      "Teddy Wells",
+      "Teddy Ramos",
+      "Detective Teddy Wells"
+    ],
+    "lineCount": 10
+  },
+  {
+    "canonical": "Bob Annderson",
+    "fullName": "Agent Bob Annderson",
+    "aliases": [
+      "Bob",
+      "Special Agent Bob Annderson"
+    ],
+    "lineCount": 8
+  },
+  {
+    "canonical": "Melanie Hawkins",
+    "fullName": "Lieutenant Melanie Hawkins",
+    "aliases": [
+      "Hawkins",
+      "Lt. Hawkins",
+      "Lieutenant Hawkins"
+    ],
+    "lineCount": 8
+  },
+  {
+    "canonical": "Sophia",
+    "fullName": "Sophia Perez",
+    "aliases": [
+      "Sophia Perez"
+    ],
+    "lineCount": 7
+  },
+  {
+    "canonical": "Caleb",
+    "fullName": "Caleb John Gosche",
+    "aliases": [
+      "Caleb the Cannibal",
+      "Caleb John Gosche"
+    ],
+    "lineCount": 5
+  },
+  {
+    "canonical": "Debbie",
+    "fullName": "Officer Debbie Fogle",
+    "aliases": [
+      "Debbie Fogle",
+      "Officer Debbie Fogle"
+    ],
+    "lineCount": 3
+  },
+  {
+    "canonical": "O'Sullivan",
+    "fullName": "Frank O'Sullivan",
+    "aliases": [
+      "Frank O'Sullivan",
+      "Patrolman O'Sullivan"
+    ],
+    "lineCount": 3
+  },
+  {
+    "canonical": "Karen Peralta",
+    "fullName": "Karen Peralta",
+    "aliases": [
+      "Karen"
+    ],
+    "lineCount": 2
+  },
+  {
+    "canonical": "Marcus",
+    "fullName": "Marcus",
+    "aliases": [
+      "Nephew Marcus"
+    ],
+    "lineCount": 2
+  },
+  {
+    "canonical": "Gintars",
+    "fullName": "Gintars Irbe",
+    "aliases": [
+      "Gintars Irbe"
+    ],
+    "lineCount": 1
+  },
+  {
+    "canonical": "Camila Santiago",
+    "fullName": "Camila Santiago",
+    "aliases": [
+      "Mrs. Santiago",
+      "Camila"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Captain Kim",
+    "fullName": "Captain Julie Kim",
+    "aliases": [
+      "Julie Kim",
+      "Captain Julie Kim"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Cheddar",
+    "fullName": "Cheddar the Dog",
+    "aliases": [
+      "Cheddar the Dog"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Darlene Linetti",
+    "fullName": "Darlene Linetti",
+    "aliases": [
+      "Darlene"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Dillman",
+    "fullName": "Detective Frank Dillman",
+    "aliases": [
+      "Frank Dillman",
+      "Detective Frank Dillman"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Eleanor",
+    "fullName": "Eleanor Horstweil",
+    "aliases": [
+      "Eleanor Horstweil"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Jack Danger",
+    "fullName": "Agent Jack Danger (USPIS)",
+    "aliases": [
+      "Jackie Donger",
+      "Agent Danger"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "John Kelly",
+    "fullName": "Commissioner John Kelly",
+    "aliases": [
+      "Commissioner Kelly",
+      "Commissioner John Kelly"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Lynn Boyle",
+    "fullName": "Lynn Boyle",
+    "aliases": [
+      "Lynn"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Philip Davidson",
+    "fullName": "Dr. Philip Davidson",
+    "aliases": [
+      "Philip",
+      "Dr. Davidson",
+      "Davidson"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Seamus Murphy",
+    "fullName": "Seamus Murphy",
+    "aliases": [
+      "Seamus"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Stevie",
+    "fullName": "Detective Stevie Schillens",
+    "aliases": [
+      "Stevie Schillens"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Victor Santiago",
+    "fullName": "Victor Santiago",
+    "aliases": [
+      "Mr. Santiago",
+      "Victor"
+    ],
+    "lineCount": 0
+  },
+  {
+    "canonical": "Vivian",
+    "fullName": "Vivian Ludley",
+    "aliases": [
+      "Vivian Ludley"
+    ],
+    "lineCount": 0
+  }
+]

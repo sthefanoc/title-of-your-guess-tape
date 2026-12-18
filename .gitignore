@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-ssr/
+*.local
+
+# Cache & raw ingestion scratch
+.cache/
+scripts/.cache/
+coverage/
+
+# Cloudflare / Wrangler
+.wrangler/
+.dev.vars
+
+# Editor & OS files
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
