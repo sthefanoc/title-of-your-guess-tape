@@ -81,3 +81,60 @@ export interface DailyPuzzle {
   /** Whether the starting line has a verified canonical speaker for the bonus round */
   hasSpeakerAttribution: boolean;
 }
+
+export type RevealDirection = 'before' | 'after';
+
+export type EpisodeOutcome = 'pending' | 'won' | 'lost';
+
+export type GamePhase = 'guessing_episode' | 'completed';
+
+export interface GuessAttempt {
+  /** 1-based season guessed */
+  season: number;
+  /** 1-based episode number within the season guessed */
+  episode: number;
+  /** Episode code such as "S05E14" */
+  code: string;
+  /** Canonical episode title */
+  title: string;
+  /** Number of transcript lines visible when this guess was submitted (1..6) */
+  revealedCount: number;
+  /** True when guessed season matches the daily puzzle season */
+  seasonCorrect: boolean;
+  /** True when both season and episode match the daily puzzle */
+  episodeCorrect: boolean;
+}
+
+export interface CaseGameState {
+  /** UTC calendar key in YYYY-MM-DD format */
+  dateKey: string;
+  /** Packed puzzle integer so stale state is invalidated if schedule ever changes */
+  packedPuzzle: number;
+  /** Number of context lines revealed prior to targetLine (0..5) */
+  beforeCount: number;
+  /** Number of context lines revealed after targetLine (0..5) */
+  afterCount: number;
+  /** Exact chronological sequence of 'before' | 'after' reveals for invariant speaker masking */
+  revealHistory: RevealDirection[];
+  /** Submitted episode guesses (up to 3) */
+  attempts: GuessAttempt[];
+  /** Current win/loss outcome of the episode guessing phase */
+  episodeOutcome: EpisodeOutcome;
+  /** Active workflow phase */
+  phase: GamePhase;
+}
+
+export interface VisibleTranscriptLine {
+  /** Absolute 0-based index inside the episode transcript */
+  index: number;
+  /** Normalized dialogue sentence(s) */
+  text: string;
+  /** True if this line is the initial daily quote */
+  isTargetLine: boolean;
+  /** Masked label ("SPEAKER A") while phase !== 'completed', or canonical speaker once completed */
+  displaySpeaker: string;
+  /** True when displaySpeaker is currently anonymized */
+  isMasked: boolean;
+  /** 0-based reveal-order speaker index (0 -> SPEAKER A, 1 -> SPEAKER B), or null if unattributed */
+  speakerSlot: number | null;
+}
