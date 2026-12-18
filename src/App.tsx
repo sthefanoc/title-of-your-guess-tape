@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { SupportLink } from './components/SupportLink';
 import charactersCatalog from './data/characters.json';
 import episodesCatalog from './data/episodes.json';
 import { ArchiveDialog } from './components/ArchiveDialog';
@@ -409,6 +410,7 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
 
       <footer className="border-t border-precinct-navy/15 bg-precinct-folder/70 py-4 text-center text-xs text-precinct-muted">
         <p>NYPD 99th Precinct Detective Bureau &bull; Daily Case File Archive</p>
+        <SupportLink />
       </footer>
 
       <ArchiveDialog

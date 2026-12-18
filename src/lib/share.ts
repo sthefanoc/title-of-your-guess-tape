@@ -2,7 +2,7 @@ import type { CaseGameState, DailyPuzzle } from '../types';
 import { formatCaseNumber, formatShortDateKey } from './dateUtils';
 import { MAX_GUESS_ATTEMPTS, MAX_TOTAL_VISIBLE_LINES } from './gameEngine';
 
-export const DEFAULT_APP_URL = 'https://title-of-your-guess-tape.pages.dev';
+export const DEFAULT_APP_URL = 'https://title-of-your-guess-tape.sthefano-ecd.workers.dev';
 
 // Unicode Mathematical Sans-Serif Italic block (SMP U+1D608..U+1D63B)
 const SANS_ITALIC_UPPER_A = 0x1d608; // '𝘈'

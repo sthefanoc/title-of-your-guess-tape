@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { tipJarUrl } from './lib/tipJar';
 import { STORAGE_KEY, readPersistedStore } from './lib/storage';
 import { App } from './App';
 import { clearPuzzleLoaderCache, packPuzzlePointer } from './lib/puzzleLoader';
@@ -127,6 +128,21 @@ function createMockFetcher() {
   });
 }
 
+function expectSupport(completed: boolean) {
+  const links = screen.getAllByRole('link', { name: /buy the squad a coffee on Ko-fi.*new tab/i });
+  expect(links).toHaveLength(completed ? 2 : 1);
+  for (const link of links) {
+    expect(link).toHaveAttribute('href', tipJarUrl);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+  expect(screen.getByRole('contentinfo')).toContainElement(links.at(-1)!);
+  expect(screen.queryAllByRole('heading', { name: 'Precinct Breakroom' })).toHaveLength(
+    completed ? 1 : 0,
+  );
+  expect(document.querySelector('iframe, script[src*="ko-fi"]')).toBeNull();
+}
+
 describe('App episode guessing, character bonus round, dual streaks, and sharing', () => {
   afterEach(() => {
     window.localStorage.clear();
@@ -156,6 +172,7 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
     expect(await within(main).findByText(/I am about to monologue, son/i)).toBeInTheDocument();
     expect(within(main).getByText('SPEAKER A')).toBeInTheDocument();
 
+    expectSupport(false);
     // Expand 1 previous line (Holt -> SPEAKER B) and 1 next line (Philip -> SPEAKER C)
     await user.click(within(main).getByRole('button', { name: /\+ add previous line/i }));
     await user.click(within(main).getByRole('button', { name: /\+ add next line/i }));
@@ -189,6 +206,7 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
       name: /character name or alias/i,
     });
 
+    expectSupport(false);
     // Type full alias "Detective Jake Peralta" and submit bonus guess
     await user.type(combobox, 'Detective Jake Peralta');
     await user.keyboard('{Escape}');
@@ -200,6 +218,7 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
     expect(
       await within(remountedMain).findByRole('heading', { name: /halloween heist champion/i }),
     ).toBeInTheDocument();
+    expectSupport(true);
     expect(within(remountedMain).getByText('Holt')).toBeInTheDocument();
     expect(within(remountedMain).getByText('Philip Davidson')).toBeInTheDocument();
     expect(within(remountedMain).getByText(/Claire Scanlon/)).toBeInTheDocument();
@@ -235,7 +254,9 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
       episodes: MOCK_EPISODES,
     };
 
-    render(<App initialDateKey="2026-01-01" loaderOptions={loaderOptions} />);
+    render(<App now={() => new Date('2026-01-02T12:00Z')} loaderOptions={loaderOptions} />);
+    await screen.findByText(/sea bass is cold/i);
+    await user.click(screen.getByRole('button', { name: 'Previous Case' }));
     const main = screen.getByRole('main');
     expect(await within(main).findByText(/I am about to monologue, son/i)).toBeInTheDocument();
 
@@ -263,9 +284,17 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
     expect(
       await within(main).findByRole('heading', { name: /internal affairs incident file/i }),
     ).toBeInTheDocument();
+    expectSupport(true);
     expect(within(main).getByText(/Bonus Missed: Guessed Holt/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Filing Cabinet' }));
     expect(screen.getByText('Missed')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Case #002/ }));
+    await screen.findByText(/sea bass is cold/i);
+    expectSupport(false);
+    await user.click(screen.getByRole('button', { name: 'Filing Cabinet' }));
+    await user.click(screen.getByRole('button', { name: /Case #001/ }));
+    await screen.findByRole('heading', { name: 'Precinct Breakroom' });
+    expectSupport(true);
   });
 
   it('auto-advances across UTC midnight rollover when untouched', async () => {

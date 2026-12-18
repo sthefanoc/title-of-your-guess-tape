@@ -9,6 +9,7 @@ import {
   Star,
   Trophy,
 } from 'lucide-react';
+import { SupportLink } from './SupportLink';
 import { findCharacterByCanonical } from '../lib/characters';
 import { formatShortDateKey } from '../lib/dateUtils';
 import { MAX_GUESS_ATTEMPTS } from '../lib/gameEngine';
@@ -285,6 +286,15 @@ export function EpisodeDossier({
             {shareFeedback}
           </p>
         </div>
+        <section className="rounded border border-dashed border-precinct-navy/30 bg-precinct-manila px-3 pt-3 text-center">
+          <h3 className="font-precinct-header text-base font-bold text-precinct-navy">
+            Precinct Breakroom
+          </h3>
+          <p className="text-sm text-precinct-muted">
+            Every case is free. Tips are always optional.
+          </p>
+          <SupportLink />
+        </section>
       </div>
     </section>
   );
