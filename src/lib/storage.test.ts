@@ -3,6 +3,8 @@ import { packPuzzlePointer } from './puzzleLoader';
 import { createInitialGameState, expandTranscriptLine } from './gameEngine';
 import {
   STORAGE_KEY,
+  reconcileSchedule,
+  readPersistedStore,
   loadHasSeenHowToPlay,
   loadOrCreateCaseState,
   recomputeStatsFromHistory,
@@ -174,4 +176,40 @@ describe('storage, dual streaks, & midnight rollover', () => {
     expect(onRollover).toHaveBeenCalledWith('2026-01-02');
     unsubscribe();
   });
+});
+
+function win(dateKey: string, attemptsUsed = 1): CaseHistoryEntry {
+  return { dateKey, packedPuzzle: 1010001, episodeWon: true, attemptsUsed, bonusOutcome: 'won' };
+}
+
+it('bridges both streaks by calendar date and expires only the active runs', () => {
+  const first = '2026-01-01';
+  const third = '2026-01-03';
+  const gap = { [third]: win(third, 3), [first]: win(first) };
+  expect(recomputeStatsFromHistory(gap, third).maxEpisodeStreak).toBe(1);
+  const bridged = { ...gap, '2026-01-02': win('2026-01-02', 2) };
+  expect(recomputeStatsFromHistory(bridged, third)).toMatchObject({
+    casesPlayed: 3, episodesWon: 3, bonusWon: 3, guessDistribution: [1, 1, 1],
+    currentEpisodeStreak: 3, currentCharacterStreak: 3,
+    maxEpisodeStreak: 3, maxCharacterStreak: 3,
+  });
+  expect(recomputeStatsFromHistory(bridged, '2026-09-01')).toMatchObject({
+    casesPlayed: 3, currentEpisodeStreak: 0, currentCharacterStreak: 0,
+    maxEpisodeStreak: 3, maxCharacterStreak: 3,
+  });
+  expect(recomputeStatsFromHistory(gap, first).casesPlayed).toBe(1);
+});
+
+it('checks both maps across schedule wraparound without mutating the original store', () => {
+  const a = '2026-01-01';
+  const b = '2026-01-02';
+  const c = '2026-01-03';
+  const store = readPersistedStore(null);
+  store.casesByDate[a] = createInitialGameState(makeMockPuzzle(a, 1010002));
+  store.casesByDate[b] = createInitialGameState(makeMockPuzzle(b, 1010002));
+  store.history = { [a]: win(a), [b]: win(b), [c]: win(c) };
+  const next = reconcileSchedule(store, [1010001, 1010002]);
+  expect(Object.keys(next.casesByDate)).toEqual([b]);
+  expect(Object.keys(next.history)).toEqual([a, c]);
+  expect(store.history[b]).toBeDefined();
 });

@@ -1,9 +1,10 @@
-import { BarChart3, CircleHelp, Shield } from 'lucide-react';
+import { Archive, BarChart3, CircleHelp, Shield } from 'lucide-react';
 import { formatCaseNumber, formatShortDateKey } from '../lib/dateUtils';
 
 export interface HeaderProps {
   dateKey: string;
   caseNumber: number;
+  onOpenArchive: () => void;
   onOpenStats: () => void;
   onOpenHowToPlay: () => void;
 }
@@ -11,6 +12,7 @@ export interface HeaderProps {
 export function Header({
   dateKey,
   caseNumber,
+  onOpenArchive,
   onOpenStats,
   onOpenHowToPlay,
 }: HeaderProps) {
@@ -46,6 +48,15 @@ export function Header({
               {formattedDate}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenArchive}
+            className="tactile-btn touch-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-precinct-evidence/45 bg-precinct-navy-dark/80 px-3 py-2 text-base font-semibold text-precinct-manila hover:border-precinct-evidence hover:bg-precinct-navy-dark"
+          >
+            <Archive className="h-4 w-4 text-precinct-evidence" aria-hidden="true" />
+            <span>Archive</span>
+          </button>
 
           <button
             type="button"

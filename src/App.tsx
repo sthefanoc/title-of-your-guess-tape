@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import charactersCatalog from './data/characters.json';
 import episodesCatalog from './data/episodes.json';
+import { ArchiveDialog } from './components/ArchiveDialog';
+import { ArchiveNavBar } from './components/ArchiveNavBar';
 import { AttemptLog } from './components/AttemptLog';
 import { BonusRoundForm } from './components/BonusRoundForm';
 import { EpisodeDossier } from './components/EpisodeDossier';
@@ -12,6 +14,7 @@ import { ModalDialog } from './components/ModalDialog';
 import { StatsPanel } from './components/StatsPanel';
 import { TranscriptMemo } from './components/TranscriptMemo';
 import {
+  EPOCH_DATE_KEY,
   formatCaseNumber,
   getCaseNumberForDateKey,
   getUtcDateKey,
@@ -28,12 +31,15 @@ import {
   submitEpisodeGuess,
   type GuessSubmissionResult,
 } from './lib/gameEngine';
-import { loadDailyPuzzle, type PuzzleLoaderOptions } from './lib/puzzleLoader';
+import { loadDailyPuzzle, loadPuzzleSchedule, type PuzzleLoaderOptions } from './lib/puzzleLoader';
 import {
-  loadOrCreateCaseState,
-  loadPlayerStats,
-  saveCaseState,
-  saveHasSeenHowToPlay,
+  hydrateCase,
+  readPersistedStore,
+  reconcileSchedule,
+  recomputeStatsFromHistory,
+  withCaseState,
+  writePersistedStore,
+  type PersistedStoreV1,
   subscribeToUtcMidnightRollover,
 } from './lib/storage';
 import type {
@@ -41,7 +47,6 @@ import type {
   CharacterEntry,
   DailyPuzzle,
   EpisodeMetadata,
-  PlayerStats,
   RevealDirection,
 } from './types';
 
@@ -68,15 +73,44 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
   const nowFnRef = useRef(now ?? (() => new Date()));
   nowFnRef.current = now ?? (() => new Date());
 
-  const [activeDateKey, setActiveDateKey] = useState<string>(
+  const [todayDateKey, setTodayDateKey] = useState<string>(
     () => initialDateKey ?? getUtcDateKey(nowFnRef.current()),
   );
+  const [activeDateKey, setActiveDateKey] = useState(todayDateKey);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [rolloverDateKey, setRolloverDateKey] = useState<string | null>(null);
   const [puzzle, setPuzzle] = useState<DailyPuzzle | null>(null);
   const [gameState, setGameState] = useState<CaseGameState | null>(null);
-  const [playerStats, setPlayerStats] = useState<PlayerStats>(() =>
-    loadPlayerStats(initialDateKey ?? getUtcDateKey(nowFnRef.current())),
+  const [store, setStore] = useState(readPersistedStore);
+  const session = useRef(store);
+  const memoryOnly = useRef(false);
+  const scheduleRef = useRef<readonly number[] | null>(null);
+  const latestStore = useCallback(() => {
+    if (memoryOnly.current) return session.current;
+    const disk = readPersistedStore();
+    return scheduleRef.current
+      ? reconcileSchedule(disk, scheduleRef.current, loaderOptions?.epochDateKey)
+      : disk;
+  }, [loaderOptions?.epochDateKey]);
+  const persist = useCallback((next: PersistedStoreV1) => {
+    session.current = next;
+    memoryOnly.current = !writePersistedStore(next);
+    setStore(next);
+  }, []);
+  const saveCaseState = useCallback((state: CaseGameState) => {
+    persist(withCaseState(latestStore(), state));
+  }, [persist, latestStore]);
+  const playerStats = useMemo(
+    () => recomputeStatsFromHistory(store.history, todayDateKey),
+    [store.history, todayDateKey],
   );
+  const closeArchive = useCallback(() => setArchiveOpen(false), []);
+  const selectCase = useCallback((key: string) => {
+    if (key < EPOCH_DATE_KEY || key > todayDateKey) return;
+    setArchiveOpen(false);
+    setRolloverDateKey(null);
+    setActiveDateKey(key);
+  }, [todayDateKey]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState(false);
@@ -98,14 +132,22 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
     let cancelled = false;
     setLoadError(null);
 
-    loadDailyPuzzle(activeDateKey, loaderOptions)
-      .then((loadedPuzzle) => {
+    if (activeDateKey < EPOCH_DATE_KEY) {
+      setLoadError('The first case opens on January 1, 2026 UTC. Check your device clock.');
+      return;
+    }
+
+    loadPuzzleSchedule(loaderOptions)
+      .then(async (schedule) => {
         if (cancelled) return;
-        const hydrated = loadOrCreateCaseState(loadedPuzzle);
+        scheduleRef.current = schedule;
+        persist(latestStore());
+        const loadedPuzzle = await loadDailyPuzzle(activeDateKey, loaderOptions, schedule);
+        if (cancelled) return;
+        const hydrated = hydrateCase(session.current, loadedPuzzle);
         setPuzzle(loadedPuzzle);
         setGameState(hydrated);
-        saveCaseState(hydrated);
-        setPlayerStats(loadPlayerStats(activeDateKey));
+        if (hydrated.phase === 'completed') saveCaseState(hydrated);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -117,16 +159,22 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
     return () => {
       cancelled = true;
     };
-  }, [activeDateKey, loaderOptions, reloadToken]);
+  }, [activeDateKey, loaderOptions, reloadToken, persist, saveCaseState, latestStore]);
 
   // Watch for UTC midnight rollover (`00:00:00.000Z`) and wake events
   useEffect(() => {
     const unsubscribe = subscribeToUtcMidnightRollover({
-      activeDateKey,
+      activeDateKey: todayDateKey,
       now: () => nowFnRef.current(),
       onRollover: (newUtcDateKey) => {
+        setTodayDateKey(newUtcDateKey);
+        if (activeDateKey < todayDateKey && activeDateKey <= newUtcDateKey) {
+          setRolloverDateKey((previous) => previous && activeDateKey < newUtcDateKey
+            ? newUtcDateKey : null);
+          return;
+        }
         const current = gameStateRef.current;
-        if (!current || !hasPlayerInteracted(current)) {
+        if (activeDateKey > newUtcDateKey || current?.dateKey !== activeDateKey || !hasPlayerInteracted(current)) {
           setRolloverDateKey(null);
           setActiveDateKey(newUtcDateKey);
         } else {
@@ -136,7 +184,7 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
     });
 
     return unsubscribe;
-  }, [activeDateKey]);
+  }, [activeDateKey, todayDateKey]);
 
   // Update next-case UTC countdown every second while case is completed
   useEffect(() => {
@@ -159,7 +207,7 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
         saveCaseState(next);
       }
     },
-    [gameState, puzzle],
+    [gameState, puzzle, saveCaseState],
   );
 
   const handleSubmitGuess = useCallback(
@@ -176,13 +224,10 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
       if (result.accepted) {
         setGameState(result.state);
         saveCaseState(result.state);
-        if (result.state.phase === 'completed') {
-          setPlayerStats(loadPlayerStats(activeDateKey));
-        }
       }
       return result;
     },
-    [activeDateKey, episodesList, gameState, puzzle],
+    [saveCaseState, episodesList, gameState, puzzle],
   );
 
   const handleSubmitBonusGuess = useCallback(
@@ -204,17 +249,16 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
       if (result.accepted) {
         setGameState(result.state);
         saveCaseState(result.state);
-        setPlayerStats(loadPlayerStats(activeDateKey));
       }
       return result;
     },
-    [activeDateKey, charactersList, gameState, puzzle],
+    [saveCaseState, charactersList, gameState, puzzle],
   );
 
   const handleCloseHowToPlay = useCallback(() => {
     setIsHowToPlayOpen(false);
-    saveHasSeenHowToPlay(true);
-  }, []);
+    persist({ ...latestStore(), hasSeenHowToPlay: true });
+  }, [persist, latestStore]);
 
   const caseNumber =
     puzzle?.dateKey === activeDateKey
@@ -236,6 +280,7 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
       </a>
 
       <Header
+        onOpenArchive={() => setArchiveOpen(true)}
         dateKey={activeDateKey}
         caseNumber={caseNumber}
         onOpenStats={() => setIsStatsOpen(true)}
@@ -246,6 +291,12 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
         id="main-case-file"
         className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-4 py-6 sm:py-8"
       >
+        <ArchiveNavBar
+          active={activeDateKey}
+          today={todayDateKey}
+          onSelect={selectCase}
+          onOpen={() => setArchiveOpen(true)}
+        />
         {rolloverDateKey ? (
           <div
             role="status"
@@ -360,6 +411,14 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
         <p>NYPD 99th Precinct Detective Bureau &bull; Daily Case File Archive</p>
       </footer>
 
+      <ArchiveDialog
+        active={activeDateKey}
+        today={todayDateKey}
+        store={store}
+        isOpen={archiveOpen}
+        onClose={closeArchive}
+        onSelect={selectCase}
+      />
       <HowToPlayDialog isOpen={isHowToPlayOpen} onClose={handleCloseHowToPlay} />
 
       <ModalDialog

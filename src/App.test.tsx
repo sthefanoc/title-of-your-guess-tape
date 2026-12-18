@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEY, readPersistedStore } from './lib/storage';
 import { App } from './App';
 import { clearPuzzleLoaderCache, packPuzzlePointer } from './lib/puzzleLoader';
 import type { EpisodeMetadata, SeasonBundle } from './types';
@@ -176,6 +177,10 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
     expect(within(main).getAllByText('SPEAKER A').length).toBeGreaterThanOrEqual(1);
     expect(within(main).queryByText('Philip Davidson')).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(screen.getByText('Bonus Pending')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Case #001/ }));
+
     // Unmount & remount mid-bonus-round to verify persistence
     unmount();
     render(<App initialDateKey="2026-01-01" loaderOptions={loaderOptions} />);
@@ -218,6 +223,8 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
       screen.getByRole('heading', { level: 1, name: /detective service stats/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('100%')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Filing Cabinet' }));
+    expect(screen.getByText('Solved')).toBeInTheDocument();
   });
 
   it('shows Internal Affairs Incident File dossier after exhausting 3 episode tries and completing bonus round', async () => {
@@ -257,6 +264,8 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
       await within(main).findByRole('heading', { name: /internal affairs incident file/i }),
     ).toBeInTheDocument();
     expect(within(main).getByText(/Bonus Missed: Guessed Holt/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filing Cabinet' }));
+    expect(screen.getByText('Missed')).toBeInTheDocument();
   });
 
   it('auto-advances across UTC midnight rollover when untouched', async () => {
@@ -287,4 +296,54 @@ describe('App episode guessing, character bonus round, dual streaks, and sharing
     });
     expect(await screen.findByText(/This sea bass is cold/i)).toBeInTheDocument();
   });
+  it('bounds the cabinet, resumes progress and keeps untouched archives open at midnight', async () => {
+    const user = userEvent.setup();
+    let clock = new Date('2026-01-03T23:59Z');
+    const loaderOptions = { fetcher: createMockFetcher(), episodes: MOCK_EPISODES };
+    render(<App loaderOptions={loaderOptions} now={() => clock} />);
+    const button = (name: string | RegExp) => screen.getByRole('button', { name });
+    await screen.findByText(/about to monologue/i);
+    expect(button('Next Case')).toBeDisabled();
+    expect(button('Jump to Today')).toBeDisabled();
+    await user.click(button('Previous Case'));
+    await screen.findByText(/sea bass is cold/i);
+    await user.click(button(/add next line/i));
+    await user.click(button('Archive'));
+    const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent(/#003.*Jan 3, 2026.*Unsolved/);
+    expect(rows[1]).toHaveTextContent(/#002.*In Progress/);
+    await user.click(button(/Case #001/));
+    await screen.findByText(/about to monologue/i);
+    expect(button('Previous Case')).toBeDisabled();
+    expect(screen.getByText(/Viewing Archived Case/)).toBeInTheDocument();
+    clock = new Date('2026-01-04T00:01Z');
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    expect(button('Previous Case')).toBeDisabled();
+    await user.click(button('Next Case'));
+    await screen.findByText(/sea bass is cold/i);
+    expect(screen.getByText(/Honeymoon context line 6/)).toBeInTheDocument();
+    await user.click(button('Jump to Today'));
+    expect(await screen.findByText('Case #004')).toBeInTheDocument();
+    expect(button('Next Case')).toBeDisabled();
+  });
+  it('preserves progress on a malformed schedule and prunes stale unopened dates on retry', async () => {
+    const user = userEvent.setup();
+    const key = '2026-01-02';
+    const store = readPersistedStore(null);
+    const packedPuzzle = packPuzzlePointer(5, 14, 5);
+    store.history[key] = {
+      dateKey: key, packedPuzzle, episodeWon: true, attemptsUsed: 1, bonusOutcome: 'won',
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    const fetcher = createMockFetcher();
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify([packedPuzzle, -1])));
+    render(<App initialDateKey="2026-01-03" loaderOptions={{ fetcher, episodes: MOCK_EPISODES }} />);
+    const retry = await screen.findByRole('button', { name: /retry case retrieval/i });
+    expect(readPersistedStore().history[key]).toEqual(store.history[key]);
+    await user.click(retry);
+    await screen.findByText(/about to monologue/i);
+    expect(readPersistedStore().history[key]).toBeUndefined();
+  });
+
 });

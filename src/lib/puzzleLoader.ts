@@ -138,6 +138,8 @@ export function loadPuzzleSchedule(options: PuzzleLoaderOptions = {}): Promise<n
     if (!Array.isArray(payload) || payload.length === 0 || !payload.every((n) => Number.isInteger(n))) {
       throw new Error(`Malformed puzzle schedule at "${url}": expected non-empty integer array`);
     }
+    // Reject malformed coordinates before a schedule can invalidate saved cases.
+    payload.forEach(unpackPuzzlePointer);
     return payload as number[];
   });
 
@@ -218,11 +220,12 @@ function lookupEpisodeMetadata(
 export async function loadDailyPuzzle(
   dateKey?: string,
   options: PuzzleLoaderOptions = {},
+  loadedSchedule?: readonly number[],
 ): Promise<DailyPuzzle> {
   const effectiveDateKey = dateKey ?? getUtcDateKey();
   const epochDateKey = options.epochDateKey ?? EPOCH_DATE_KEY;
 
-  const schedule = await loadPuzzleSchedule(options);
+  const schedule = loadedSchedule ?? await loadPuzzleSchedule(options);
   const scheduleIndex = resolveScheduleIndex(effectiveDateKey, schedule.length, epochDateKey);
   const packed = schedule[scheduleIndex];
   if (packed === undefined) {
