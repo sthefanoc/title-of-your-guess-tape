@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-precinct-navy: #12233d;
+  --color-precinct-navy-dark: #0b1628;
+  --color-precinct-gold: #d49a2a;
+  --color-precinct-evidence: #fae27a;
+  --color-precinct-manila: #fcfaf2;
+  --color-precinct-folder: #efe4c8;
+  --color-precinct-desk: #e5dac0;
+  --color-precinct-ink: #182232;
+  --color-precinct-muted: #4b5668;
+  --color-precinct-rule: #dfd5bc;
+  --color-precinct-stamp-red: #9f2424;
+  --color-precinct-stamp-green: #1d6b42;
+
+  --font-precinct-header: "Rockwell", "Clarendon", "Georgia", "Times New Roman", serif;
+  --font-precinct-mono: "Courier Prime", "Courier New", "ui-monospace", "SFMono-Regular", monospace;
+  --font-precinct-sans: "Inter", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-precinct-sans);
+    color: var(--color-precinct-ink);
+    background-color: var(--color-precinct-desk);
+    scrollbar-gutter: stable;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-precinct-gold);
+    outline-offset: 2px;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form controls by guaranteeing >= 1rem (16px) */
+  select,
+  input,
+  textarea,
+  button {
+    font-size: max(1rem, 1em);
+  }
+}
+
+/* Native top-layer modal scroll containment without mutating body overflow (zero scrollbar CLS) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(11, 22, 40, 0.65);
+  backdrop-filter: blur(2px);
+}
+
+.manila-ruled-paper {
+  background-color: var(--color-precinct-manila);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    rgba(18, 35, 61, 0.075) 31px,
+    rgba(18, 35, 61, 0.075) 32px
+  );
+}
+
+/* Tactile zero-CLS precinct button press feedback (transform-only, never mutates layout box) */
+.tactile-btn {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 80ms ease;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-btn {
+    transition: none;
+  }
+
+  .tactile-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .touch-target {
+    min-height: 48px;
+  }
+}
+
+.archive-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4rem;
+}

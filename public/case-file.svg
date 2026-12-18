@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <title>Title of Your Guess Tape</title>
+  <defs>
+    <pattern id="paper" width="8" height="47" patternUnits="userSpaceOnUse">
+      <rect width="8" height="47" fill="#fcfaf2"/>
+      <path d="M0 0h8" stroke="#dfd5bc" stroke-width="2"/>
+    </pattern>
+    <g id="reel">
+      <circle r="34" fill="#fcfaf2"/>
+      <path d="M-24 0H24M-12-21L12 21M12-21L-12 21" stroke="#12233d" stroke-width="8"/>
+      <circle r="13" fill="#12233d"/>
+    </g>
+  </defs>
+  <rect width="1200" height="630" fill="#12233d"/>
+  <path d="M42 554V54Q42 36 60 36H365L413 80H1140Q1158 80 1158 98V554Z" fill="#d49a2a"/>
+  <g fill="#12233d" font-family="Courier New,monospace" font-weight="bold">
+    <text x="85" y="68" font-size="23" letter-spacing="4">CASE FILE / 99</text>
+    <rect x="42" y="82" width="1116" height="507" rx="15" fill="url(#paper)"/>
+    <path d="M85 83V588" stroke="#ca8170" opacity=".6" stroke-width="2"/>
+    <text x="118" y="169" font-size="26" letter-spacing="4">NYPD • 99TH PRECINCT</text>
+    <g font-family="Georgia,serif" font-size="90" letter-spacing="-2">
+      <text x="112" y="290">Title of Your</text>
+      <text x="112" y="405">Guess Tape</text>
+    </g>
+    <path d="M118 454H1080" stroke="#12233d" stroke-width="3"/>
+    <text x="118" y="521" font-size="32">A daily Brooklyn Nine-Nine dialogue guessing game</text>
+    <g transform="translate(725 178) rotate(-7 180 115)">
+      <rect x="7" y="10" width="360" height="230" rx="18" opacity=".18"/>
+      <rect width="360" height="230" rx="18"/>
+      <rect x="18" y="17" width="324" height="155" rx="12" fill="#fae27a"/>
+      <text x="180" y="55" text-anchor="middle" font-size="24" letter-spacing="4">EVIDENCE 99</text>
+      <path d="M18 112H342" stroke="#d49a2a" stroke-width="45"/>
+      <rect x="44" y="68" width="272" height="88" rx="44"/>
+      <use href="#reel" x="92" y="112"/>
+      <use href="#reel" x="268" y="112"/>
+      <rect x="140" y="96" width="80" height="32" rx="4" fill="#fcfaf2"/>
+      <path d="M150 96v32m46-32v32" stroke="#d49a2a" stroke-width="12"/>
+      <path d="M64 230l16-44h200l16 44" fill="#304663"/>
+      <g fill="#fcfaf2"><circle cx="112" cy="210" r="8"/><circle cx="248" cy="210" r="8"/></g>
+    </g>
+  </g>
+</svg>

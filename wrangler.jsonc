@@ -1,0 +1,20 @@
+{
+  "name": "title-of-your-guess-tape",
+  "compatibility_date": "2026-01-01",
+  "build": {
+    "command": "pnpm build"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "worker/index.ts",
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
+  }
+}
