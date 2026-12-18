@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+import charactersCatalog from './data/characters.json';
 import episodesCatalog from './data/episodes.json';
 import { AttemptLog } from './components/AttemptLog';
+import { BonusRoundForm } from './components/BonusRoundForm';
+import { EpisodeDossier } from './components/EpisodeDossier';
 import { GuessForm } from './components/GuessForm';
 import { Header } from './components/Header';
 import { HowToPlayDialog } from './components/HowToPlayDialog';
+import { ModalDialog } from './components/ModalDialog';
+import { StatsPanel } from './components/StatsPanel';
 import { TranscriptMemo } from './components/TranscriptMemo';
 import {
   formatCaseNumber,
@@ -19,23 +24,34 @@ import {
   getRevealedLineCount,
   getVisibleTranscriptLines,
   hasPlayerInteracted,
+  submitCharacterBonusGuess,
   submitEpisodeGuess,
   type GuessSubmissionResult,
 } from './lib/gameEngine';
 import { loadDailyPuzzle, type PuzzleLoaderOptions } from './lib/puzzleLoader';
 import {
   loadOrCreateCaseState,
+  loadPlayerStats,
   saveCaseState,
   saveHasSeenHowToPlay,
   subscribeToUtcMidnightRollover,
 } from './lib/storage';
-import type { CaseGameState, DailyPuzzle, EpisodeMetadata, RevealDirection } from './types';
+import type {
+  CaseGameState,
+  CharacterEntry,
+  DailyPuzzle,
+  EpisodeMetadata,
+  PlayerStats,
+  RevealDirection,
+} from './types';
 
 export interface AppProps {
   /** Optional initial UTC date key override (used in integration tests) */
   initialDateKey?: string;
   /** Optional puzzle loader overrides (used in integration tests) */
   loaderOptions?: PuzzleLoaderOptions;
+  /** Optional character catalog override (used in integration tests) */
+  characters?: readonly CharacterEntry[];
   /** Optional clock provider override (used in midnight rollover tests) */
   now?: () => Date;
 }
@@ -48,7 +64,7 @@ function formatCountdownHms(ms: number): string {
   return [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
-export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
+export function App({ initialDateKey, loaderOptions, characters, now }: AppProps = {}) {
   const nowFnRef = useRef(now ?? (() => new Date()));
   nowFnRef.current = now ?? (() => new Date());
 
@@ -58,9 +74,13 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
   const [rolloverDateKey, setRolloverDateKey] = useState<string | null>(null);
   const [puzzle, setPuzzle] = useState<DailyPuzzle | null>(null);
   const [gameState, setGameState] = useState<CaseGameState | null>(null);
+  const [playerStats, setPlayerStats] = useState<PlayerStats>(() =>
+    loadPlayerStats(initialDateKey ?? getUtcDateKey(nowFnRef.current())),
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [countdownText, setCountdownText] = useState<string>(() =>
     formatCountdownHms(msUntilNextUtcMidnight(nowFnRef.current())),
   );
@@ -70,6 +90,8 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
 
   const episodesList = (loaderOptions?.episodes ??
     (episodesCatalog as EpisodeMetadata[])) as readonly EpisodeMetadata[];
+  const charactersList = (characters ??
+    (charactersCatalog as CharacterEntry[])) as readonly CharacterEntry[];
 
   // Load daily puzzle & hydrate persisted localStorage state for `activeDateKey`
   useEffect(() => {
@@ -83,6 +105,7 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
         setPuzzle(loadedPuzzle);
         setGameState(hydrated);
         saveCaseState(hydrated);
+        setPlayerStats(loadPlayerStats(activeDateKey));
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -153,10 +176,39 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
       if (result.accepted) {
         setGameState(result.state);
         saveCaseState(result.state);
+        if (result.state.phase === 'completed') {
+          setPlayerStats(loadPlayerStats(activeDateKey));
+        }
       }
       return result;
     },
-    [episodesList, gameState, puzzle],
+    [activeDateKey, episodesList, gameState, puzzle],
+  );
+
+  const handleSubmitBonusGuess = useCallback(
+    (characterInput: string): GuessSubmissionResult => {
+      if (!puzzle || !gameState) {
+        return {
+          state: gameState!,
+          accepted: false,
+          error: 'Case file is still loading.',
+        };
+      }
+
+      const result = submitCharacterBonusGuess(
+        gameState,
+        puzzle,
+        characterInput,
+        charactersList,
+      );
+      if (result.accepted) {
+        setGameState(result.state);
+        saveCaseState(result.state);
+        setPlayerStats(loadPlayerStats(activeDateKey));
+      }
+      return result;
+    },
+    [activeDateKey, charactersList, gameState, puzzle],
   );
 
   const handleCloseHowToPlay = useCallback(() => {
@@ -186,10 +238,14 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
       <Header
         dateKey={activeDateKey}
         caseNumber={caseNumber}
+        onOpenStats={() => setIsStatsOpen(true)}
         onOpenHowToPlay={() => setIsHowToPlayOpen(true)}
       />
 
-      <main id="main-case-file" className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-4 py-6 sm:py-8">
+      <main
+        id="main-case-file"
+        className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-4 py-6 sm:py-8"
+      >
         {rolloverDateKey ? (
           <div
             role="status"
@@ -273,69 +329,23 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
                 attempts={gameState.attempts}
                 onSubmitGuess={handleSubmitGuess}
               />
+            ) : gameState.phase === 'bonus_round' ? (
+              <BonusRoundForm
+                startingQuote={puzzle.targetLine.text}
+                episodeOutcome={gameState.episodeOutcome}
+                attemptsUsed={gameState.attempts.length}
+                characters={charactersList}
+                onSubmitBonusGuess={handleSubmitBonusGuess}
+              />
             ) : (
-              <section
-                aria-labelledby="case-verdict-heading"
-                className={`rounded-lg border-2 p-5 shadow-md ${
-                  gameState.episodeOutcome === 'won'
-                    ? 'border-precinct-stamp-green/50 bg-precinct-manila'
-                    : 'border-precinct-stamp-red/50 bg-precinct-manila'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-precinct-navy/15 pb-3.5">
-                  <div className="flex items-center gap-2.5">
-                    {gameState.episodeOutcome === 'won' ? (
-                      <CheckCircle2
-                        className="h-6 w-6 shrink-0 text-precinct-stamp-green"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <XCircle
-                        className="h-6 w-6 shrink-0 text-precinct-stamp-red"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div>
-                      <p className="font-mono text-xs font-bold uppercase tracking-widest text-precinct-muted">
-                        {gameState.episodeOutcome === 'won'
-                          ? `Solved in ${gameState.attempts.length}/${3} Tries`
-                          : 'Case Closed • Out of Attempts'}
-                      </p>
-                      <h2
-                        id="case-verdict-heading"
-                        className={`text-lg font-bold uppercase tracking-wide sm:text-xl ${
-                          gameState.episodeOutcome === 'won'
-                            ? 'text-precinct-stamp-green'
-                            : 'text-precinct-stamp-red'
-                        }`}
-                        style={{ fontFamily: 'var(--font-precinct-header)' }}
-                      >
-                        {gameState.episodeOutcome === 'won'
-                          ? 'Nine-Nine! Case Solved'
-                          : 'Incident Logged — Answer Revealed'}
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div className="inline-flex items-center gap-1.5 rounded border border-precinct-navy/20 bg-precinct-folder px-3 py-1.5 font-mono text-xs font-semibold text-precinct-navy">
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Next Case: {countdownText}</span>
-                  </div>
-                </div>
-
-                <div className="mt-3.5 space-y-1">
-                  <p className="text-base font-bold text-precinct-navy sm:text-lg">
-                    {puzzle.metadata.code} &mdash; &ldquo;{puzzle.metadata.title}&rdquo;
-                  </p>
-                  <p className="font-mono text-xs text-precinct-muted">
-                    Season {puzzle.metadata.season}, Episode {puzzle.metadata.episode} &bull;
-                    Original Air Date: {puzzle.metadata.airDate} &bull; Starting Quote Speaker:{' '}
-                    <strong className="text-precinct-navy">
-                      {puzzle.targetLine.speaker ?? 'Unidentified'}
-                    </strong>
-                  </p>
-                </div>
-              </section>
+              <EpisodeDossier
+                puzzle={puzzle}
+                gameState={gameState}
+                stats={playerStats}
+                countdownText={countdownText}
+                characters={charactersList}
+                onOpenStats={() => setIsStatsOpen(true)}
+              />
             )}
 
             <AttemptLog
@@ -351,6 +361,15 @@ export function App({ initialDateKey, loaderOptions, now }: AppProps = {}) {
       </footer>
 
       <HowToPlayDialog isOpen={isHowToPlayOpen} onClose={handleCloseHowToPlay} />
+
+      <ModalDialog
+        isOpen={isStatsOpen}
+        onClose={() => setIsStatsOpen(false)}
+        eyebrow="NYPD 99th Precinct • Personnel Record"
+        title="Detective Service Stats"
+      >
+        <StatsPanel stats={playerStats} />
+      </ModalDialog>
     </div>
   );
 }

@@ -1,12 +1,21 @@
 import type {
+  BonusOutcome,
   CaseGameState,
+  CaseHistoryEntry,
   DailyPuzzle,
   EpisodeOutcome,
   GamePhase,
   GuessAttempt,
+  PlayerStats,
   RevealDirection,
 } from '../types';
-import { getUtcDateKey, isValidDateKey, msUntilNextUtcMidnight } from './dateUtils';
+import {
+  compareDateKeys,
+  diffDateKeysInDays,
+  getUtcDateKey,
+  isValidDateKey,
+  msUntilNextUtcMidnight,
+} from './dateUtils';
 import {
   MAX_EXTRA_LINES,
   MAX_GUESS_ATTEMPTS,
@@ -19,6 +28,7 @@ export interface PersistedStoreV1 {
   version: 1;
   hasSeenHowToPlay: boolean;
   casesByDate: Record<string, CaseGameState>;
+  history: Record<string, CaseHistoryEntry>;
 }
 
 function createEmptyStore(): PersistedStoreV1 {
@@ -26,11 +36,32 @@ function createEmptyStore(): PersistedStoreV1 {
     version: 1,
     hasSeenHowToPlay: false,
     casesByDate: {},
+    history: {},
+  };
+}
+
+export function createEmptyPlayerStats(): PlayerStats {
+  return {
+    casesPlayed: 0,
+    episodesWon: 0,
+    episodeWinRate: 0,
+    currentEpisodeStreak: 0,
+    maxEpisodeStreak: 0,
+    bonusPlayed: 0,
+    bonusWon: 0,
+    bonusWinRate: 0,
+    currentCharacterStreak: 0,
+    maxCharacterStreak: 0,
+    guessDistribution: [0, 0, 0],
   };
 }
 
 function isRevealDirection(val: unknown): val is RevealDirection {
   return val === 'before' || val === 'after';
+}
+
+function isCompletedBonusOutcome(val: unknown): val is Exclude<BonusOutcome, 'pending'> {
+  return val === 'won' || val === 'lost' || val === 'skipped';
 }
 
 function sanitizeAttempt(raw: unknown): GuessAttempt | null {
@@ -70,8 +101,10 @@ function sanitizeCaseGameState(dateKey: string, raw: unknown): CaseGameState | n
     return null;
   }
 
-  const rawBefore = typeof rec.beforeCount === 'number' ? Math.max(0, Math.trunc(rec.beforeCount)) : 0;
-  const rawAfter = typeof rec.afterCount === 'number' ? Math.max(0, Math.trunc(rec.afterCount)) : 0;
+  const rawBefore =
+    typeof rec.beforeCount === 'number' ? Math.max(0, Math.trunc(rec.beforeCount)) : 0;
+  const rawAfter =
+    typeof rec.afterCount === 'number' ? Math.max(0, Math.trunc(rec.afterCount)) : 0;
   const beforeCount = Math.min(MAX_EXTRA_LINES, rawBefore);
   const afterCount = Math.min(MAX_EXTRA_LINES - beforeCount, rawAfter);
 
@@ -89,14 +122,33 @@ function sanitizeCaseGameState(dateKey: string, raw: unknown): CaseGameState | n
     }
   }
 
-  // Reconcile outcome & phase deterministically from attempts so tampered storage cannot enter invalid states
+  // Reconcile episodeOutcome, bonusOutcome, and phase deterministically
   const hasWinningAttempt = attempts.some((a) => a.episodeCorrect);
   const episodeOutcome: EpisodeOutcome = hasWinningAttempt
     ? 'won'
     : attempts.length >= MAX_GUESS_ATTEMPTS
       ? 'lost'
       : 'pending';
-  const phase: GamePhase = episodeOutcome === 'pending' ? 'guessing_episode' : 'completed';
+
+  const bonusGuess =
+    typeof rec.bonusGuess === 'string' && rec.bonusGuess.trim().length > 0
+      ? rec.bonusGuess.trim()
+      : null;
+
+  let bonusOutcome: BonusOutcome = 'pending';
+  let phase: GamePhase = 'guessing_episode';
+
+  if (episodeOutcome !== 'pending') {
+    if (rec.bonusOutcome === 'won' || rec.bonusOutcome === 'lost') {
+      bonusOutcome = bonusGuess ? rec.bonusOutcome : 'pending';
+    } else if (rec.bonusOutcome === 'skipped') {
+      bonusOutcome = 'skipped';
+    } else {
+      bonusOutcome = 'pending';
+    }
+
+    phase = bonusOutcome === 'pending' ? 'bonus_round' : 'completed';
+  }
 
   return {
     dateKey,
@@ -106,15 +158,157 @@ function sanitizeCaseGameState(dateKey: string, raw: unknown): CaseGameState | n
     revealHistory,
     attempts,
     episodeOutcome,
+    bonusGuess: phase === 'completed' ? bonusGuess : null,
+    bonusOutcome,
     phase,
   };
 }
 
+function sanitizeHistoryEntry(dateKey: string, raw: unknown): CaseHistoryEntry | null {
+  if (!isValidDateKey(dateKey) || !raw || typeof raw !== 'object') {
+    return null;
+  }
+  const rec = raw as Record<string, unknown>;
+  if (
+    typeof rec.packedPuzzle !== 'number' ||
+    !Number.isInteger(rec.packedPuzzle) ||
+    typeof rec.episodeWon !== 'boolean' ||
+    typeof rec.attemptsUsed !== 'number' ||
+    !isCompletedBonusOutcome(rec.bonusOutcome)
+  ) {
+    return null;
+  }
+
+  return {
+    dateKey,
+    packedPuzzle: rec.packedPuzzle,
+    episodeWon: rec.episodeWon,
+    attemptsUsed: Math.min(MAX_GUESS_ATTEMPTS, Math.max(1, Math.trunc(rec.attemptsUsed))),
+    bonusOutcome: rec.bonusOutcome,
+  };
+}
+
+function buildHistoryEntryFromCompletedState(state: CaseGameState): CaseHistoryEntry | null {
+  if (state.phase !== 'completed' || state.episodeOutcome === 'pending') {
+    return null;
+  }
+  const bonusOutcome: Exclude<BonusOutcome, 'pending'> =
+    state.bonusOutcome === 'pending' ? 'skipped' : state.bonusOutcome;
+
+  return {
+    dateKey: state.dateKey,
+    packedPuzzle: state.packedPuzzle,
+    episodeWon: state.episodeOutcome === 'won',
+    attemptsUsed: Math.min(MAX_GUESS_ATTEMPTS, Math.max(1, state.attempts.length)),
+    bonusOutcome,
+  };
+}
+
+/**
+ * Deterministically recomputes total wins, rates, guess distribution, max streaks,
+ * and active chronological streaks for BOTH Episode and Character Bonus rounds from `history`.
+ */
+export function recomputeStatsFromHistory(
+  history: Readonly<Record<string, CaseHistoryEntry>>,
+  referenceTodayKey?: string,
+): PlayerStats {
+  const entries = Object.values(history)
+    .filter((entry) => isValidDateKey(entry.dateKey))
+    .toSorted((a, b) => compareDateKeys(a.dateKey, b.dateKey));
+
+  if (entries.length === 0) {
+    return createEmptyPlayerStats();
+  }
+
+  let episodesWon = 0;
+  let bonusPlayed = 0;
+  let bonusWon = 0;
+  const guessDistribution: [number, number, number] = [0, 0, 0];
+
+  let runningEpisodeStreak = 0;
+  let maxEpisodeStreak = 0;
+  let runningCharStreak = 0;
+  let maxCharacterStreak = 0;
+  let prevDateKey: string | null = null;
+
+  for (const entry of entries) {
+    const isConsecutiveDay =
+      prevDateKey !== null && diffDateKeysInDays(prevDateKey, entry.dateKey) === 1;
+
+    if (!isConsecutiveDay) {
+      runningEpisodeStreak = 0;
+      runningCharStreak = 0;
+    }
+
+    if (entry.episodeWon) {
+      episodesWon += 1;
+      const bucketIdx = Math.min(2, Math.max(0, entry.attemptsUsed - 1)) as 0 | 1 | 2;
+      guessDistribution[bucketIdx] += 1;
+      runningEpisodeStreak += 1;
+      if (runningEpisodeStreak > maxEpisodeStreak) {
+        maxEpisodeStreak = runningEpisodeStreak;
+      }
+    } else {
+      runningEpisodeStreak = 0;
+    }
+
+    if (entry.bonusOutcome === 'won') {
+      bonusPlayed += 1;
+      bonusWon += 1;
+      runningCharStreak += 1;
+      if (runningCharStreak > maxCharacterStreak) {
+        maxCharacterStreak = runningCharStreak;
+      }
+    } else if (entry.bonusOutcome === 'lost') {
+      bonusPlayed += 1;
+      runningCharStreak = 0;
+    }
+    // Note: 'skipped' (if an unattributed fallback line ever occurs) neither increments nor breaks runningCharStreak
+
+    prevDateKey = entry.dateKey;
+  }
+
+  // Active streak remains live if the most recent completed entry is today or yesterday (<= 1 day gap)
+  const lastEntry = entries.at(-1)!;
+  const streakStillActive =
+    !referenceTodayKey ||
+    !isValidDateKey(referenceTodayKey) ||
+    diffDateKeysInDays(lastEntry.dateKey, referenceTodayKey) <= 1;
+
+  const casesPlayed = entries.length;
+
+  return {
+    casesPlayed,
+    episodesWon,
+    episodeWinRate: Math.round((episodesWon / casesPlayed) * 100),
+    currentEpisodeStreak: streakStillActive ? runningEpisodeStreak : 0,
+    maxEpisodeStreak,
+    bonusPlayed,
+    bonusWon,
+    bonusWinRate: bonusPlayed > 0 ? Math.round((bonusWon / bonusPlayed) * 100) : 0,
+    currentCharacterStreak: streakStillActive ? runningCharStreak : 0,
+    maxCharacterStreak,
+    guessDistribution,
+  };
+}
+
+function getSafeLocalStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch {
+    // Private browsing or sandboxed iframe blocked localStorage
+  }
+  return null;
+}
+
 /**
  * Safely reads and validates the persisted store from localStorage.
- * Gracefully falls back to an empty in-memory store if storage is unavailable or corrupted.
  */
-export function readPersistedStore(storage: Pick<Storage, 'getItem'> | null = getSafeLocalStorage()): PersistedStoreV1 {
+export function readPersistedStore(
+  storage: Pick<Storage, 'getItem'> | null = getSafeLocalStorage(),
+): PersistedStoreV1 {
   if (!storage) {
     return createEmptyStore();
   }
@@ -132,12 +326,27 @@ export function readPersistedStore(storage: Pick<Storage, 'getItem'> | null = ge
     const obj = parsed as Record<string, unknown>;
     const hasSeenHowToPlay = obj.hasSeenHowToPlay === true;
     const casesByDate: Record<string, CaseGameState> = {};
+    const history: Record<string, CaseHistoryEntry> = {};
 
     if (obj.casesByDate && typeof obj.casesByDate === 'object') {
       for (const [key, value] of Object.entries(obj.casesByDate as Record<string, unknown>)) {
         const cleanCase = sanitizeCaseGameState(key, value);
         if (cleanCase) {
           casesByDate[key] = cleanCase;
+          const derivedHistory = buildHistoryEntryFromCompletedState(cleanCase);
+          if (derivedHistory) {
+            history[key] = derivedHistory;
+          }
+        }
+      }
+    }
+
+    if (obj.history && typeof obj.history === 'object') {
+      for (const [key, value] of Object.entries(obj.history as Record<string, unknown>)) {
+        const cleanEntry = sanitizeHistoryEntry(key, value);
+        if (cleanEntry) {
+          // Completed state in casesByDate takes precedence if both exist
+          history[key] ??= cleanEntry;
         }
       }
     }
@@ -146,6 +355,7 @@ export function readPersistedStore(storage: Pick<Storage, 'getItem'> | null = ge
       version: 1,
       hasSeenHowToPlay,
       casesByDate,
+      history,
     };
   } catch {
     return createEmptyStore();
@@ -170,17 +380,6 @@ export function writePersistedStore(
   }
 }
 
-function getSafeLocalStorage(): Storage | null {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage;
-    }
-  } catch {
-    // Private browsing or sandboxed iframe blocked localStorage
-  }
-  return null;
-}
-
 /**
  * Hydrates the saved CaseGameState for `puzzle.dateKey` if present and matching `puzzle.pointer.packed`;
  * otherwise creates a clean initial state for `puzzle`.
@@ -192,27 +391,54 @@ export function loadOrCreateCaseState(
   const store = readPersistedStore(storage);
   const existing = store.casesByDate[puzzle.dateKey];
   if (existing && existing.packedPuzzle === puzzle.pointer.packed) {
+    // If a fallback unattributed puzzle was somehow saved in 'bonus_round', advance it safely
+    if (existing.phase === 'bonus_round' && !puzzle.hasSpeakerAttribution) {
+      return {
+        ...existing,
+        bonusGuess: null,
+        bonusOutcome: 'skipped',
+        phase: 'completed',
+      };
+    }
     return existing;
   }
   return createInitialGameState(puzzle);
 }
 
 /**
- * Persists an updated CaseGameState for its `dateKey` inside the versioned localStorage envelope.
+ * Persists an updated CaseGameState and automatically records its CaseHistoryEntry when completed.
  */
 export function saveCaseState(
   caseState: CaseGameState,
   storage: Pick<Storage, 'getItem' | 'setItem'> | null = getSafeLocalStorage(),
 ): boolean {
   const store = readPersistedStore(storage);
+  const nextHistory = { ...store.history };
+  const completedEntry = buildHistoryEntryFromCompletedState(caseState);
+  if (completedEntry) {
+    nextHistory[caseState.dateKey] = completedEntry;
+  }
+
   const nextStore: PersistedStoreV1 = {
     ...store,
     casesByDate: {
       ...store.casesByDate,
       [caseState.dateKey]: caseState,
     },
+    history: nextHistory,
   };
   return writePersistedStore(nextStore, storage);
+}
+
+/**
+ * Loads current recomputed dual-streak PlayerStats from persisted history.
+ */
+export function loadPlayerStats(
+  referenceTodayKey?: string,
+  storage: Pick<Storage, 'getItem'> | null = getSafeLocalStorage(),
+): PlayerStats {
+  const store = readPersistedStore(storage);
+  return recomputeStatsFromHistory(store.history, referenceTodayKey);
 }
 
 export function loadHasSeenHowToPlay(
@@ -240,8 +466,7 @@ export interface MidnightRolloverWatcherOptions {
 
 /**
  * Subscribes to UTC midnight rollover (`00:00:00.000Z`) using both a scheduled timer
- * AND `visibilitychange` / `focus` wake listeners so mobile/laptop sleep throttling
- * never misses a new daily case. Returns an unsubscribe cleanup function.
+ * AND `visibilitychange` / `focus` wake listeners.
  */
 export function subscribeToUtcMidnightRollover({
   activeDateKey,
@@ -266,7 +491,6 @@ export function subscribeToUtcMidnightRollover({
     if (timerId !== null) {
       clearTimeout(timerId);
     }
-    // Add a 50ms buffer past 00:00:00.000Z so early timer jitter never re-fires at 23:59:59.999Z
     const delayMs = msUntilNextUtcMidnight(now()) + 50;
     timerId = setTimeout(checkRollover, delayMs);
   };
