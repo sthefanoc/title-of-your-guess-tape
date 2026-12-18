@@ -10,6 +10,7 @@ import type {
   RevealDirection,
 } from '../types';
 import {
+  EPOCH_DATE_KEY,
   compareDateKeys,
   diffDateKeysInDays,
   getUtcDateKey,
@@ -20,7 +21,9 @@ import {
   MAX_EXTRA_LINES,
   MAX_GUESS_ATTEMPTS,
   createInitialGameState,
+  hasPlayerInteracted,
 } from './gameEngine';
+import { resolveScheduleIndex } from './puzzleLoader';
 
 export const STORAGE_KEY = 'b99_guess_tape_store_v1';
 
@@ -213,7 +216,8 @@ export function recomputeStatsFromHistory(
   referenceTodayKey?: string,
 ): PlayerStats {
   const entries = Object.values(history)
-    .filter((entry) => isValidDateKey(entry.dateKey))
+    .filter(({ dateKey }) => isValidDateKey(dateKey) && dateKey >= EPOCH_DATE_KEY &&
+      (!referenceTodayKey || !isValidDateKey(referenceTodayKey) || dateKey <= referenceTodayKey))
     .toSorted((a, b) => compareDateKeys(a.dateKey, b.dateKey));
 
   if (entries.length === 0) {
@@ -345,8 +349,11 @@ export function readPersistedStore(
       for (const [key, value] of Object.entries(obj.history as Record<string, unknown>)) {
         const cleanEntry = sanitizeHistoryEntry(key, value);
         if (cleanEntry) {
-          // Completed state in casesByDate takes precedence if both exist
-          history[key] ??= cleanEntry;
+          // Prefer a completed state when both records describe the same puzzle.
+          if (history[key]?.packedPuzzle !== cleanEntry.packedPuzzle) {
+            // Keep conflicting pointers until the schedule can decide which one is valid.
+            history[key] = cleanEntry;
+          }
         }
       }
     }
@@ -389,6 +396,10 @@ export function loadOrCreateCaseState(
   storage: Pick<Storage, 'getItem'> | null = getSafeLocalStorage(),
 ): CaseGameState {
   const store = readPersistedStore(storage);
+  return hydrateCase(store, puzzle);
+}
+
+export function hydrateCase(store: PersistedStoreV1, puzzle: DailyPuzzle): CaseGameState {
   const existing = store.casesByDate[puzzle.dateKey];
   if (existing && existing.packedPuzzle === puzzle.pointer.packed) {
     // If a fallback unattributed puzzle was somehow saved in 'bonus_round', advance it safely
@@ -413,13 +424,19 @@ export function saveCaseState(
   storage: Pick<Storage, 'getItem' | 'setItem'> | null = getSafeLocalStorage(),
 ): boolean {
   const store = readPersistedStore(storage);
+  return writePersistedStore(withCaseState(store, caseState), storage);
+}
+
+export function withCaseState(store: PersistedStoreV1, caseState: CaseGameState): PersistedStoreV1 {
   const nextHistory = { ...store.history };
   const completedEntry = buildHistoryEntryFromCompletedState(caseState);
   if (completedEntry) {
     nextHistory[caseState.dateKey] = completedEntry;
+  } else if (nextHistory[caseState.dateKey]?.packedPuzzle !== caseState.packedPuzzle) {
+    delete nextHistory[caseState.dateKey];
   }
 
-  const nextStore: PersistedStoreV1 = {
+  return {
     ...store,
     casesByDate: {
       ...store.casesByDate,
@@ -427,7 +444,6 @@ export function saveCaseState(
     },
     history: nextHistory,
   };
-  return writePersistedStore(nextStore, storage);
 }
 
 /**
@@ -522,4 +538,37 @@ export function subscribeToUtcMidnightRollover({
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     }
   };
+}
+
+/** Validate both maps independently, including dates the player never reopens. */
+export function reconcileSchedule(
+  store: PersistedStoreV1,
+  schedule: readonly number[],
+  epoch = EPOCH_DATE_KEY,
+): PersistedStoreV1 {
+  const matches = (key: string, packed: number) =>
+    isValidDateKey(key) && key >= epoch &&
+    schedule[resolveScheduleIndex(key, schedule.length, epoch)] === packed;
+
+  const history = Object.fromEntries(
+    Object.entries(store.history).filter(([key, entry]) => matches(key, entry.packedPuzzle)),
+  );
+  const casesByDate: PersistedStoreV1['casesByDate'] = {};
+  for (const [key, state] of Object.entries(store.casesByDate)) {
+    if (!matches(key, state.packedPuzzle)) continue;
+    casesByDate[key] = state;
+    const completed = buildHistoryEntryFromCompletedState(state);
+    if (completed) history[key] = completed;
+  }
+  return { ...store, casesByDate, history };
+}
+
+export function getCaseStatus(store: PersistedStoreV1, key: string) {
+  const state = store.casesByDate[key];
+  if (state?.phase === 'completed') return state.episodeOutcome === 'won' ? 'Solved' : 'Missed';
+  if (state?.phase === 'bonus_round') return 'Bonus Pending';
+  if (state && hasPlayerInteracted(state)) return 'In Progress';
+  const entry = store.history[key];
+  if (entry) return entry.episodeWon ? 'Solved' : 'Missed';
+  return 'Unsolved';
 }

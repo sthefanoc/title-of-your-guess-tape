@@ -92,3 +92,8 @@ dialog::backdrop {
     min-height: 48px;
   }
 }
+
+.archive-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4rem;
+}
