@@ -86,7 +86,9 @@ export type RevealDirection = 'before' | 'after';
 
 export type EpisodeOutcome = 'pending' | 'won' | 'lost';
 
-export type GamePhase = 'guessing_episode' | 'completed';
+export type BonusOutcome = 'pending' | 'won' | 'lost' | 'skipped';
+
+export type GamePhase = 'guessing_episode' | 'bonus_round' | 'completed';
 
 export interface GuessAttempt {
   /** 1-based season guessed */
@@ -120,6 +122,10 @@ export interface CaseGameState {
   attempts: GuessAttempt[];
   /** Current win/loss outcome of the episode guessing phase */
   episodeOutcome: EpisodeOutcome;
+  /** Canonical character guessed during the bonus round, or null before submission */
+  bonusGuess: string | null;
+  /** Outcome of the "Guess Who Said That Line" character bonus round */
+  bonusOutcome: BonusOutcome;
   /** Active workflow phase */
   phase: GamePhase;
 }
@@ -137,4 +143,34 @@ export interface VisibleTranscriptLine {
   isMasked: boolean;
   /** 0-based reveal-order speaker index (0 -> SPEAKER A, 1 -> SPEAKER B), or null if unattributed */
   speakerSlot: number | null;
+}
+
+export interface CaseHistoryEntry {
+  /** UTC calendar date key (YYYY-MM-DD) */
+  dateKey: string;
+  /** Packed puzzle integer at completion time */
+  packedPuzzle: number;
+  /** Whether the player identified the episode within 3 attempts */
+  episodeWon: boolean;
+  /** Number of attempts used (1..3) */
+  attemptsUsed: number;
+  /** Outcome of the character bonus round */
+  bonusOutcome: Exclude<BonusOutcome, 'pending'>;
+}
+
+export interface PlayerStats {
+  casesPlayed: number;
+  episodesWon: number;
+  /** Integer percentage 0..100 */
+  episodeWinRate: number;
+  currentEpisodeStreak: number;
+  maxEpisodeStreak: number;
+  bonusPlayed: number;
+  bonusWon: number;
+  /** Integer percentage 0..100 */
+  bonusWinRate: number;
+  currentCharacterStreak: number;
+  maxCharacterStreak: number;
+  /** Episode wins broken down by [1 try, 2 tries, 3 tries] */
+  guessDistribution: [number, number, number];
 }
