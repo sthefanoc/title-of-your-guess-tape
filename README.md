@@ -22,3 +22,4 @@ pnpm build        # Build production static bundle into dist/
 ## Engineering Blog Series
 
 1. [Part 1: Curating and Packing Brooklyn Nine-Nine Transcripts](docs/blog/01-curating-and-packing-brooklyn-nine-nine-transcripts.md)
+2. [Part 2: Designing the 99th Precinct Game Engine and Accessible Dialogs](docs/blog/02-designing-the-99th-precinct-game-engine-and-accessible-dialogs.md)
