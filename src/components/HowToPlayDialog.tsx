@@ -16,13 +16,14 @@ export function HowToPlayDialog({ isOpen, onClose }: HowToPlayDialogProps) {
       <div className="space-y-4 text-sm leading-relaxed text-precinct-ink">
         <p>
           Identify the <em>Brooklyn Nine-Nine</em> episode from an anonymized interrogation tape
-          transcript in <strong>3 tries or fewer</strong>.
+          transcript in <strong>3 tries or fewer</strong>, then name who spoke the starting line.
         </p>
 
         <ol className="list-decimal space-y-2.5 pl-5">
           <li>
             <strong>Read the Starting Quote:</strong> Every daily case opens with{' '}
-            <strong>1 line of dialogue</strong> (1/6). Speaker names are masked in reveal order as{' '}
+            <strong>1 line of dialogue</strong> (1/6). Speaker names remain masked in reveal order
+            as{' '}
             <code className="rounded bg-precinct-folder px-1.5 py-0.5 font-mono text-xs font-bold text-precinct-navy">
               SPEAKER A
             </code>
@@ -30,7 +31,7 @@ export function HowToPlayDialog({ isOpen, onClose }: HowToPlayDialogProps) {
             <code className="rounded bg-precinct-folder px-1.5 py-0.5 font-mono text-xs font-bold text-precinct-navy">
               SPEAKER B
             </code>
-            , and so on so identities never spoil the case.
+            , and so on through both phases.
           </li>
           <li>
             <strong>Expand the Tape (Optional):</strong> Use{' '}
@@ -42,6 +43,13 @@ export function HowToPlayDialog({ isOpen, onClose }: HowToPlayDialogProps) {
             <strong>File Up to 3 Episode Guesses:</strong> Choose a <strong>Season</strong> and{' '}
             <strong>Episode</strong>. Each attempt records how many lines were revealed and displays
             feedback for Season and Episode.
+          </li>
+          <li>
+            <strong>Bonus Round &amp; Dual Streaks:</strong> After solving the episode (or using all
+            3 tries), guess <strong>who said the initial quote</strong> by canonical name or alias
+            (e.g. <em>Velvet Thunder</em> or <em>The Pontiac Bandit</em>) to unseal the Complete
+            Case Dossier and build separate <strong>Episode</strong> and <strong>Character</strong>{' '}
+            streaks.
           </li>
         </ol>
 
@@ -68,8 +76,8 @@ export function HowToPlayDialog({ isOpen, onClose }: HowToPlayDialogProps) {
               </div>
             </div>
             <p className="font-sans text-xs text-precinct-muted">
-              Green indicates a match (Season 5 is right); red indicates a mismatch (Game Night
-              is not the target episode).
+              Green indicates a match (Season 5 is right); red indicates a mismatch (Game Night is
+              not the target episode).
             </p>
           </div>
         </div>

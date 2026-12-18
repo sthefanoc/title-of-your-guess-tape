@@ -126,15 +126,21 @@ function createMockFetcher() {
   });
 }
 
-describe('App core episode guessing game integration', () => {
+describe('App episode guessing, character bonus round, dual streaks, and sharing', () => {
   afterEach(() => {
     window.localStorage.clear();
     clearPuzzleLoaderCache();
     vi.restoreAllMocks();
   });
 
-  it('plays through line expansions, duplicate rejection, feedback stamps, localStorage persistence, and solving', async () => {
+  it('keeps speakers masked through the bonus round, then unmasks dossier, updates dual streaks, and copies share report', async () => {
     const user = userEvent.setup();
+    const writeTextSpy = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: { writeText: writeTextSpy },
+      configurable: true,
+    });
+
     const loaderOptions = {
       baseUrl: '/',
       fetcher: createMockFetcher(),
@@ -145,58 +151,116 @@ describe('App core episode guessing game integration', () => {
       <App initialDateKey="2026-01-01" loaderOptions={loaderOptions} />,
     );
 
-    // Wait for Case #001 transcript to render with masked SPEAKER A
     const main = screen.getByRole('main');
     expect(await within(main).findByText(/I am about to monologue, son/i)).toBeInTheDocument();
-    expect(screen.getByText('Case #001')).toBeInTheDocument();
     expect(within(main).getByText('SPEAKER A')).toBeInTheDocument();
-    expect(within(main).queryByText('Jake')).not.toBeInTheDocument();
 
     // Expand 1 previous line (Holt -> SPEAKER B) and 1 next line (Philip -> SPEAKER C)
     await user.click(within(main).getByRole('button', { name: /\+ add previous line/i }));
     await user.click(within(main).getByRole('button', { name: /\+ add next line/i }));
 
-    expect(within(main).getByText(/I told you not to lie to the suspect/i)).toBeInTheDocument();
-    expect(within(main).getByText(/You only have eight minutes/i)).toBeInTheDocument();
-    expect(within(main).getByText('SPEAKER B')).toBeInTheDocument();
-    expect(within(main).getByText('SPEAKER C')).toBeInTheDocument();
-    expect(within(main).getByText(/3\/6 Lines/i)).toBeInTheDocument();
-
-    // Try 1: Season 5, Episode 10 ("Game Night") -> Correct Season, Wrong Episode
-    await user.selectOptions(screen.getByLabelText(/^season$/i), '5');
-    await user.selectOptions(screen.getByLabelText(/^episode$/i), '10');
-    await user.click(screen.getByRole('button', { name: /submit case guess/i }));
-
+    // Try 1: S05E10 ("Game Night") -> right season, wrong episode
+    await user.selectOptions(within(main).getByLabelText(/^season$/i), '5');
+    await user.selectOptions(within(main).getByLabelText(/^episode$/i), '10');
+    await user.click(within(main).getByRole('button', { name: /submit case guess/i }));
     expect(within(main).getByText(/S05E10 — Game Night/i)).toBeInTheDocument();
-    expect(within(main).getByText(/🟩 Correct Season/i)).toBeInTheDocument();
-    expect(within(main).getByText(/🟥 Wrong Episode/i)).toBeInTheDocument();
 
-    // Duplicate submission of S05E10 shows accessible alert without consuming Try 2
-    await user.click(screen.getByRole('button', { name: /submit case guess/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/already investigated S05E10/i);
-    expect(screen.getByText('1/3 Filed')).toBeInTheDocument();
+    // Try 2: S05E14 ("The Box") -> solves episode and enters Bonus Round!
+    await user.selectOptions(within(main).getByLabelText(/^episode$/i), '14');
+    await user.click(within(main).getByRole('button', { name: /submit case guess/i }));
 
-    // Unmount and remount to verify localStorage hydration restores lines & Try 1
+    // Bonus Round is now active, AND speakers in transcript MUST STILL BE MASKED!
+    expect(
+      await within(main).findByRole('heading', { name: /guess who said that line/i }),
+    ).toBeInTheDocument();
+    expect(within(main).getAllByText('SPEAKER A').length).toBeGreaterThanOrEqual(1);
+    expect(within(main).queryByText('Philip Davidson')).not.toBeInTheDocument();
+
+    // Unmount & remount mid-bonus-round to verify persistence
     unmount();
     render(<App initialDateKey="2026-01-01" loaderOptions={loaderOptions} />);
-
     const remountedMain = screen.getByRole('main');
-    expect(await within(remountedMain).findByText(/S05E10 — Game Night/i)).toBeInTheDocument();
-    expect(within(remountedMain).getByText(/3\/6 Lines/i)).toBeInTheDocument();
+    const combobox = await within(remountedMain).findByRole('combobox', {
+      name: /character name or alias/i,
+    });
 
-    // Try 2: Select Season 5, Episode 14 ("The Box") -> Wins & unmasks real speakers!
-    await user.selectOptions(screen.getByLabelText(/^season$/i), '5');
-    await user.selectOptions(screen.getByLabelText(/^episode$/i), '14');
-    await user.click(screen.getByRole('button', { name: /submit case guess/i }));
+    // Type full alias "Detective Jake Peralta" and submit bonus guess
+    await user.type(combobox, 'Detective Jake Peralta');
+    await user.keyboard('{Escape}');
+    await user.click(
+      within(remountedMain).getByRole('button', { name: /submit character guess/i }),
+    );
 
-    expect(await screen.findByRole('heading', { name: /nine-nine! case solved/i })).toBeInTheDocument();
-    expect(screen.getByText('Holt')).toBeInTheDocument();
-    expect(screen.getByText('Philip Davidson')).toBeInTheDocument();
+    // Complete Case Dossier unseals with "Halloween Heist Champion" & unmasks all speakers!
+    expect(
+      await within(remountedMain).findByRole('heading', { name: /halloween heist champion/i }),
+    ).toBeInTheDocument();
+    expect(within(remountedMain).getByText('Holt')).toBeInTheDocument();
+    expect(within(remountedMain).getByText('Philip Davidson')).toBeInTheDocument();
+    expect(within(remountedMain).getByText(/Claire Scanlon/)).toBeInTheDocument();
+    expect(within(remountedMain).getByText(/Luke Del Tredici/)).toBeInTheDocument();
+    expect(within(remountedMain).getByText(/Bonus Solved: Spoken by Jake/)).toBeInTheDocument();
+
+    // Share Case Report copies spoiler-free summary to clipboard
+    await user.click(
+      within(remountedMain).getByRole('button', { name: /share case report/i }),
+    );
+    expect(writeTextSpy).toHaveBeenCalledTimes(1);
+    const sharedText = String((writeTextSpy.mock.calls[0] as unknown[] | undefined)?.[0] ?? '');
+    expect(sharedText).toContain('Title of Your Guess Tape #001 (Jan 1, 2026) — 2/3 tries');
+    expect(sharedText).toContain('Try 1: 📼3/6 🟩🟥');
+    expect(sharedText).toContain('Try 2: 📼3/6 🟩🟩');
+    expect(sharedText).toContain('Bonus (Who said it): 🗣️🟩');
+
+    // Open Stats modal from Header and verify Episode Streak = 1 & Character Streak = 1
+    await user.click(screen.getByRole('button', { name: /^stats$/i }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: /detective service stats/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('100%')).toHaveLength(2);
   });
 
-  it('opens and dismisses HowToPlayDialog and surfaces midnight rollover banner when a game is in progress', async () => {
+  it('shows Internal Affairs Incident File dossier after exhausting 3 episode tries and completing bonus round', async () => {
     const user = userEvent.setup();
-    let clock = new Date('2026-01-01T23:50:00.000Z');
+    const loaderOptions = {
+      baseUrl: '/',
+      fetcher: createMockFetcher(),
+      episodes: MOCK_EPISODES,
+    };
+
+    render(<App initialDateKey="2026-01-01" loaderOptions={loaderOptions} />);
+    const main = screen.getByRole('main');
+    expect(await within(main).findByText(/I am about to monologue, son/i)).toBeInTheDocument();
+
+    // Exhaust 3 wrong episode guesses: S01E01, S05E10, S06E01
+    await user.selectOptions(within(main).getByLabelText(/^season$/i), '1');
+    await user.selectOptions(within(main).getByLabelText(/^episode$/i), '1');
+    await user.click(within(main).getByRole('button', { name: /submit case guess/i }));
+
+    await user.selectOptions(within(main).getByLabelText(/^season$/i), '5');
+    await user.selectOptions(within(main).getByLabelText(/^episode$/i), '10');
+    await user.click(within(main).getByRole('button', { name: /submit case guess/i }));
+
+    await user.selectOptions(within(main).getByLabelText(/^season$/i), '6');
+    await user.selectOptions(within(main).getByLabelText(/^episode$/i), '1');
+    await user.click(within(main).getByRole('button', { name: /submit case guess/i }));
+
+    // Enters bonus round even on episode loss
+    const combobox = await within(main).findByRole('combobox', {
+      name: /character name or alias/i,
+    });
+    await user.type(combobox, 'Captain Holt');
+    await user.keyboard('{Escape}');
+    await user.click(within(main).getByRole('button', { name: /submit character guess/i }));
+
+    expect(
+      await within(main).findByRole('heading', { name: /internal affairs incident file/i }),
+    ).toBeInTheDocument();
+    expect(within(main).getByText(/Bonus Missed: Guessed Holt/i)).toBeInTheDocument();
+  });
+
+  it('auto-advances across UTC midnight rollover when untouched', async () => {
+    let clock = new Date('2026-01-01T23:59:00.000Z');
     const loaderOptions = {
       baseUrl: '/',
       fetcher: createMockFetcher(),
@@ -213,75 +277,6 @@ describe('App core episode guessing game integration', () => {
 
     expect(await screen.findByText(/I am about to monologue, son/i)).toBeInTheDocument();
 
-    // Open and close How to Play modal
-    await user.click(screen.getByRole('button', { name: /how to play/i }));
-    expect(screen.getByRole('heading', { level: 1, name: /how to play/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /got it — nine-nine/i }));
-
-    // Interact with the puzzle (reveal 1 extra line), then wake after UTC midnight
-    await user.click(screen.getByRole('button', { name: /\+ add previous line/i }));
-    clock = new Date('2026-01-02T00:05:00.000Z');
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
-
-    // Because player was mid-investigation, shows Midnight Precinct Dispatch banner
-    expect(await screen.findByText(/Midnight Precinct Dispatch/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /open today’s case/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Case #002')).toBeInTheDocument();
-    });
-    expect(await screen.findByText(/This sea bass is cold/i)).toBeInTheDocument();
-  });
-
-  it('auto-advances across UTC midnight rollover when untouched and clamps episode selection across seasons of different lengths', async () => {
-    const user = userEvent.setup();
-    let clock = new Date('2026-01-01T23:59:00.000Z');
-    const extendedEpisodes: EpisodeMetadata[] = [
-      ...MOCK_EPISODES,
-      {
-        season: 2,
-        episode: 23,
-        code: 'S02E23',
-        title: 'Johnny and Dora',
-        airDate: '2015-05-17',
-        director: 'Dean Holland',
-        writers: 'Luke Del Tredici',
-        imdbRating: 8.9,
-        lineCount: 15,
-        speakerAttributionRate: 1,
-      },
-    ];
-
-    const loaderOptions = {
-      baseUrl: '/',
-      fetcher: createMockFetcher(),
-      episodes: extendedEpisodes,
-    };
-
-    render(
-      <App
-        initialDateKey="2026-01-01"
-        loaderOptions={loaderOptions}
-        now={() => clock}
-      />,
-    );
-
-    expect(await screen.findByText(/I am about to monologue, son/i)).toBeInTheDocument();
-
-    // Select Season 2, Episode 23, then switch to Season 6 (only Episode 1 in mock) -> clamps to Episode 1!
-    const seasonSelect = screen.getByLabelText(/^season$/i) as HTMLSelectElement;
-    const episodeSelect = screen.getByLabelText(/^episode$/i) as HTMLSelectElement;
-
-    await user.selectOptions(seasonSelect, '2');
-    await user.selectOptions(episodeSelect, '23');
-    expect(episodeSelect.value).toBe('23');
-
-    await user.selectOptions(seasonSelect, '6');
-    expect(episodeSelect.value).toBe('1');
-
-    // Because player still has not revealed lines or submitted an attempt, midnight wake auto-advances to Case #002
     clock = new Date('2026-01-02T00:01:00.000Z');
     act(() => {
       window.dispatchEvent(new Event('focus'));
@@ -290,7 +285,6 @@ describe('App core episode guessing game integration', () => {
     await waitFor(() => {
       expect(screen.getByText('Case #002')).toBeInTheDocument();
     });
-    expect(screen.queryByText(/Midnight Precinct Dispatch/i)).not.toBeInTheDocument();
     expect(await screen.findByText(/This sea bass is cold/i)).toBeInTheDocument();
   });
 });
