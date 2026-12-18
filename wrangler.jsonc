@@ -5,6 +5,16 @@
     "command": "pnpm build"
   },
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "worker/index.ts",
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
   }
 }

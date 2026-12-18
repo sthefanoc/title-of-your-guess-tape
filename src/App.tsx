@@ -1,3 +1,4 @@
+import { Preferences } from './components/Preferences';
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { SupportLink } from './components/SupportLink';
@@ -342,6 +343,7 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
                   Evidence Room Retrieval Error
                 </h2>
                 <p className="font-mono text-sm text-precinct-ink">{loadError}</p>
+                <p>Offline? Only downloaded seasons are available. Reconnect and retry for a new case.</p>
                 <button
                   type="button"
                   onClick={() => setReloadToken((n) => n + 1)}
@@ -411,6 +413,7 @@ export function App({ initialDateKey, loaderOptions, characters, now }: AppProps
       <footer className="border-t border-precinct-navy/15 bg-precinct-folder/70 py-4 text-center text-xs text-precinct-muted">
         <p>NYPD 99th Precinct Detective Bureau &bull; Daily Case File Archive</p>
         <SupportLink />
+        <Preferences />
       </footer>
 
       <ArchiveDialog

@@ -14,7 +14,7 @@ coverage/
 
 # Cloudflare / Wrangler
 .wrangler/
-.dev.vars
+.dev.vars*
 
 # Editor & OS files
 .DS_Store

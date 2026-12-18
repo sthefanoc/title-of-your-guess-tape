@@ -181,6 +181,11 @@ export function loadSeasonBundle(
     }
   }
 
+  // A first visit can finish loading before the worker takes control. Warm only that season.
+  if (import.meta.env.PROD && !options.fetcher && navigator.serviceWorker && !navigator.serviceWorker.controller) {
+    const warm = () => void fetch(url).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', warm, { once: true });
+  }
   const pending = fetchJsonResource<SeasonBundle>(url, fetcher).then((bundle) => {
     if (!bundle || bundle.season !== season || !Array.isArray(bundle.episodes)) {
       throw new Error(`Malformed season bundle at "${url}"`);

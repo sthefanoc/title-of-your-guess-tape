@@ -13,3 +13,21 @@ createRoot(rootElement).render(
     <App />
   </StrictMode>,
 );
+
+if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker
+    .register('/sw.js', { updateViaCache: 'none' })
+    .then((reg) => {
+      const checkUpdate = () => {
+        if (reg.waiting && navigator.serviceWorker.controller)
+          window.dispatchEvent(new Event('case-update'));
+      };
+      checkUpdate();
+      reg.addEventListener('updatefound', () =>
+        reg.installing?.addEventListener('statechange', () => setTimeout(checkUpdate, 0)),
+      );
+      return navigator.serviceWorker.ready;
+    })
+    .then(() => window.dispatchEvent(new Event('case-ready')))
+    .catch(() => {});
+}
