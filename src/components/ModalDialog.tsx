@@ -8,6 +8,7 @@ export interface ModalDialogProps {
   onClose: () => void;
   /** Visible dialog heading text */
   title: string;
+  heading?: 'h1' | 'h2';
   /** Optional precinct form code badge shown above the title (e.g. "BRIEFING DD-99") */
   eyebrow?: string;
   /** Dialog body content */
@@ -37,6 +38,7 @@ export function ModalDialog({
   isOpen,
   onClose,
   title,
+  heading: Heading = 'h1',
   eyebrow,
   children,
 }: ModalDialogProps) {
@@ -116,13 +118,13 @@ export function ModalDialog({
               {eyebrow}
             </p>
           ) : null}
-          <h1
+          <Heading
             id={titleId}
             className="text-xl font-bold tracking-tight"
             style={{ fontFamily: 'var(--font-precinct-header)' }}
           >
             {title}
-          </h1>
+          </Heading>
         </div>
 
         <button
